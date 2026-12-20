@@ -35,7 +35,7 @@ const NO_REFRESH = new Set([
 /** Only the proxy itself may refresh tokens. */
 const BLOCKED = new Set(["auth/refresh"])
 
-const PASS_THROUGH_HEADERS = ["content-type", "retry-after", "x-request-id", "www-authenticate"]
+const PASS_THROUGH_HEADERS = ["content-type", "retry-after", "x-request-id", "www-authenticate", "x-conversation-id"]
 
 function errorJson(status: number, code: string, message: string) {
   return NextResponse.json({ error: { code, message } }, { status })
@@ -61,6 +61,9 @@ async function forward(req: NextRequest, url: string, body: string | undefined, 
   if (forwardedFor) headers.set("X-Forwarded-For", forwardedFor)
   const language = req.headers.get("accept-language")
   if (language) headers.set("Accept-Language", language)
+  // Lets the assistant remember the conversation (the backend ties it to the signed-in user).
+  const conversation = req.headers.get("x-conversation-id")
+  if (conversation) headers.set("X-Conversation-ID", conversation)
   return fetch(url, { method: req.method, headers, body, cache: "no-store", redirect: "manual" })
 }
 

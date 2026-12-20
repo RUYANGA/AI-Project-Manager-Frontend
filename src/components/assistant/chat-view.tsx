@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils"
 
 const MAX_LENGTH = 4000
 const STORAGE_KEY = "apm-chat-v1"
+const CONVERSATION_KEY = "apm-chat-conversation"
 
 type Message =
   | { id: string; role: "user"; content: string }
@@ -67,14 +68,17 @@ export function ChatView({ initialPrompt }: { initialPrompt?: string }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const sentInitial = useRef(false)
+  const conversationId = useRef<string | null>(null)
 
   // Restore the conversation for this browser tab.
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(STORAGE_KEY)
       if (saved) setMessages(JSON.parse(saved) as Message[])
+      conversationId.current = sessionStorage.getItem(CONVERSATION_KEY)
     } catch {
       sessionStorage.removeItem(STORAGE_KEY)
+      sessionStorage.removeItem(CONVERSATION_KEY)
     }
   }, [])
 
@@ -82,6 +86,13 @@ export function ChatView({ initialPrompt }: { initialPrompt?: string }) {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-50)))
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
   }, [messages, pending])
+
+  // A new chat also starts a new conversation on the server, so the assistant forgets the old one.
+  const startNewChat = useCallback(() => {
+    conversationId.current = null
+    sessionStorage.removeItem(CONVERSATION_KEY)
+    setMessages([])
+  }, [])
 
   const send = useCallback(
     async (text: string, replaceErrorId?: string) => {
@@ -92,7 +103,15 @@ export function ChatView({ initialPrompt }: { initialPrompt?: string }) {
       setInput("")
       setPending(true)
       try {
-        const res = await api<ChatResponse>("chat", { method: "POST", body: { message: content } })
+        const res = await api<ChatResponse>("chat", {
+          method: "POST",
+          body: { message: content },
+          headers: conversationId.current ? { "X-Conversation-ID": conversationId.current } : undefined,
+        })
+        if (res.conversation_id) {
+          conversationId.current = res.conversation_id
+          sessionStorage.setItem(CONVERSATION_KEY, res.conversation_id)
+        }
         setMessages((prev) => [...prev, { id: newId(), role: "assistant", content: res.answer, tools: res.tool_calls }])
         // The assistant may have created or updated projects: refresh any project views.
         if (res.tool_calls.some((t) => t.name.startsWith("create") || t.name.startsWith("update"))) {
@@ -131,7 +150,7 @@ export function ChatView({ initialPrompt }: { initialPrompt?: string }) {
     <div className="flex h-[calc(100dvh-3.5rem-1rem)] flex-col md:h-[calc(100dvh-3.5rem-1rem)]">
       {!empty && (
         <div className="flex items-center justify-end gap-2 px-4 pt-3 md:px-6">
-          <Button variant="ghost" size="sm" onClick={() => setMessages([])} disabled={pending}>
+          <Button variant="ghost" size="sm" onClick={startNewChat} disabled={pending}>
             <SquarePenIcon /> New chat
           </Button>
         </div>

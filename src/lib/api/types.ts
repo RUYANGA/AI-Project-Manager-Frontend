@@ -81,6 +81,8 @@ export interface ChatResponse {
   answer: string
   tool_calls: ToolCallRecord[]
   model: string
+  /** Sent back with the next message so the assistant remembers the conversation. */
+  conversation_id?: string
 }
 
 export interface MessageResponse {

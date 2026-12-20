@@ -7,13 +7,17 @@ interface RequestOptions {
   body?: unknown
   query?: Query
   signal?: AbortSignal
+  headers?: Record<string, string>
 }
 
 /**
  * Calls the FastAPI backend through this app's /api/backend route, which attaches the session
  * from httpOnly cookies. Tokens never reach browser JavaScript.
  */
-export async function api<T>(path: string, { method = "GET", body, query, signal }: RequestOptions = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  { method = "GET", body, query, signal, headers }: RequestOptions = {},
+): Promise<T> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== "") params.set(key, String(value))
@@ -22,7 +26,7 @@ export async function api<T>(path: string, { method = "GET", body, query, signal
   const res = await fetch(`/api/backend/${path.replace(/^\//, "")}${qs ? `?${qs}` : ""}`, {
     method,
     signal,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
   })
