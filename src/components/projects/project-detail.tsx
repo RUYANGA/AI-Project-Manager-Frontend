@@ -23,6 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMe } from "@/hooks/use-auth"
+import { useOwnerLabel } from "@/hooks/use-owner-label"
 import { useProject, useUpdateProject } from "@/hooks/use-projects"
 import { ApiError, errorMessage } from "@/lib/api/errors"
 import type { ProjectStatus } from "@/lib/api/types"
@@ -31,6 +32,7 @@ import { deadlineHint, formatDate, formatDateTime, fromNow } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 export function ProjectDetail({ id }: { id: number }) {
+  const ownerLabel = useOwnerLabel()
   const router = useRouter()
   const { data: me } = useMe()
   const { data: project, isPending, error } = useProject(id)
@@ -162,7 +164,7 @@ export function ProjectDetail({ id }: { id: number }) {
               </Select>
             </div>
             <dl className="space-y-3 text-sm">
-              <Detail icon={<UserIcon />} label="Owner" value={project.owner} />
+              <Detail icon={<UserIcon />} label="Owner" value={ownerLabel(project.owner)} />
               <Detail
                 icon={<CalendarIcon />}
                 label="Deadline"

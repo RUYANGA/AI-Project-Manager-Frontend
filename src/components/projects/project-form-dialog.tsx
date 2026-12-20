@@ -9,11 +9,13 @@ import { z } from "zod"
 import { FormAlert } from "@/components/shared/form-alert"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
+import { useMe } from "@/hooks/use-auth"
+import { useOwnerLabel } from "@/hooks/use-owner-label"
 import { useCreateProject, useUpdateProject } from "@/hooks/use-projects"
 import { ApiError, errorMessage } from "@/lib/api/errors"
 import type { Project, ProjectPriority, ProjectStatus } from "@/lib/api/types"
@@ -22,7 +24,12 @@ import { applyServerErrors } from "@/lib/forms"
 
 const schema = z.object({
   name: z.string().trim().min(1, "Give the project a name.").max(120, "Use at most 120 characters."),
-  owner: z.string().trim().min(1, "Who is responsible for it?").max(80, "Use at most 80 characters."),
+  // Only administrators fill this in; empty means "me". Members always own what they create.
+  owner: z
+    .string()
+    .trim()
+    .max(80, "Use at most 80 characters.")
+    .refine((v) => v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Enter the owner's email address."),
   description: z.string().max(2000, "Use at most 2000 characters."),
   status: z.enum(["planned", "in_progress", "on_hold", "completed", "cancelled"]),
   priority: z.enum(["low", "medium", "high"]),
@@ -53,6 +60,9 @@ export function ProjectFormDialog({
   project?: Project | null
 }) {
   const editing = Boolean(project)
+  const { data: me } = useMe()
+  const isAdmin = me?.role === "admin"
+  const ownerLabel = useOwnerLabel()
   const create = useCreateProject()
   const update = useUpdateProject()
   const mutation = editing ? update : create
@@ -68,10 +78,13 @@ export function ProjectFormDialog({
   }, [open, project])
 
   const onSubmit = form.handleSubmit((values) => {
+    const { owner, ...rest } = values
     const body = {
-      ...values,
+      ...rest,
       description: values.description.trim() || null,
       deadline: values.deadline || null,
+      // The backend makes the signed-in user the owner; only admins may name someone else.
+      ...(isAdmin && owner ? { owner } : {}),
     }
     const handlers = {
       onSuccess: () => {
@@ -118,17 +131,36 @@ export function ProjectFormDialog({
               )}
             />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Controller
-                name="owner"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="p-owner">Owner</FieldLabel>
-                    <Input {...field} id="p-owner" placeholder="Alice" aria-invalid={fieldState.invalid} />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
+              {isAdmin ? (
+                <Controller
+                  name="owner"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="p-owner">Owner email</FieldLabel>
+                      <Input
+                        {...field}
+                        id="p-owner"
+                        type="email"
+                        autoComplete="off"
+                        placeholder={me?.email}
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.error ? (
+                        <FieldError errors={[fieldState.error]} />
+                      ) : (
+                        <FieldDescription>{editing ? "The account that owns it." : "Leave empty to own it yourself."}</FieldDescription>
+                      )}
+                    </Field>
+                  )}
+                />
+              ) : (
+                <Field>
+                  <FieldLabel htmlFor="p-owner">Owner</FieldLabel>
+                  <Input id="p-owner" value={project ? ownerLabel(project.owner) : "You"} disabled readOnly />
+                  <FieldDescription>Your projects are visible only to you and administrators.</FieldDescription>
+                </Field>
+              )}
               <Controller
                 name="deadline"
                 control={form.control}

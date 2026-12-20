@@ -43,7 +43,8 @@ export interface Project {
 
 export interface ProjectInput {
   name: string
-  owner: string
+  /** Email of the owning account. Leave out to own it yourself; only admins can choose someone else. */
+  owner?: string
   description?: string | null
   status?: ProjectStatus
   priority?: ProjectPriority
