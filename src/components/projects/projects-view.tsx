@@ -36,6 +36,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useMe } from "@/hooks/use-auth"
+import { useOwnerLabel } from "@/hooks/use-owner-label"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useProjects } from "@/hooks/use-projects"
 import { errorMessage } from "@/lib/api/errors"
@@ -58,6 +59,7 @@ const COLUMN_CLASSES = [
 ]
 
 export function ProjectsView() {
+  const ownerLabel = useOwnerLabel()
   const router = useRouter()
   const { data: me } = useMe()
   const [search, setSearch] = useState("")
@@ -199,9 +201,9 @@ export function ProjectsView() {
                           <TableCell className="max-w-44 pl-5 sm:max-w-72">
                             <p className="truncate font-medium">{p.name}</p>
                             {p.description && <p className="hidden truncate text-xs text-muted-foreground sm:block">{p.description}</p>}
-                            <p className="truncate text-xs text-muted-foreground md:hidden">{p.owner}</p>
+                            <p className="truncate text-xs text-muted-foreground md:hidden">{ownerLabel(p.owner)}</p>
                           </TableCell>
-                          <TableCell className="hidden text-muted-foreground md:table-cell">{p.owner}</TableCell>
+                          <TableCell className="hidden text-muted-foreground md:table-cell">{ownerLabel(p.owner)}</TableCell>
                           <TableCell><StatusBadge status={p.status} /></TableCell>
                           <TableCell className="hidden lg:table-cell"><PriorityLabel priority={p.priority} /></TableCell>
                           <TableCell className="hidden md:table-cell"><ProgressBar value={p.progress} /></TableCell>

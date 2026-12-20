@@ -24,6 +24,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMe } from "@/hooks/use-auth"
+import { useOwnerLabel } from "@/hooks/use-owner-label"
 import { useNow } from "@/hooks/use-now"
 import { useProjectStatistics } from "@/hooks/use-projects"
 import { errorMessage } from "@/lib/api/errors"
@@ -36,6 +37,7 @@ const SUGGESTIONS = [
 ]
 
 export function DashboardView() {
+  const ownerLabel = useOwnerLabel()
   const { data: me } = useMe()
   const { data: stats, isPending, error, refetch } = useProjectStatistics()
   const [creating, setCreating] = useState(false)
@@ -165,7 +167,7 @@ export function DashboardView() {
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">{p.name}</p>
                             <p className="truncate text-xs text-muted-foreground">
-                              {p.owner} · was due {formatDate(p.deadline)}
+                              {ownerLabel(p.owner)} · was due {formatDate(p.deadline)}
                             </p>
                           </div>
                           <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-600 dark:text-rose-400">
